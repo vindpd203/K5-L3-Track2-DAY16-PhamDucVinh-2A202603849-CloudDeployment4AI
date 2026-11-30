@@ -201,15 +201,17 @@ case "$action" in
     key_input=$(mktemp)
     trap 'rm -f "$key_input"' EXIT
     python3 "$root/app/read_key.py" "$env_file" > "$key_input"
+    # Windows aws.exe under Git Bash cannot read /tmp paths; give it a native path.
+    command -v cygpath >/dev/null && key_input_path=$(cygpath -m "$key_input") || key_input_path=$key_input
     aw secretsmanager create-secret --name "day16/$name/llm-api-key/$provider" \
-      --secret-string "file://$key_input" --tags Key=course,Value=day16 --query ARN --output text
+      --secret-string "file://$key_input_path" --tags Key=course,Value=day16 --query ARN --output text
     ;;
   endpoint) endpoint ;;
   verify)
     url=$(endpoint)
-    DAY16_SERVICE_URL="$url" python3 "$root/app/smoke.py"
+    PYTHONIOENCODING=utf-8 DAY16_SERVICE_URL="$url" python3 "$root/app/smoke.py"
     ;;
-  logs) aw logs tail "/ecs/$name" --since 30m ;;
+  logs) MSYS_NO_PATHCONV=1 aw logs tail "/ecs/$name" --since 30m ;;  # Git Bash would rewrite /ecs/... into a Windows path
   destroy)
     load_cli_state
     state=$(stack_state)
